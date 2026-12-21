@@ -212,6 +212,12 @@
   background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
+.cv-nav-stack {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
 .cv-position button {
   display: grid;
   width: 27px;
@@ -241,8 +247,24 @@
   text-align: center;
 }
 
+.cv-position .cv-nav-label {
+  min-width: auto;
+  padding-left: 2px;
+  color: var(--text-faint);
+  font-size: 9px;
+}
+
+.cv-turn-left svg {
+  transform: rotate(-90deg);
+}
+
+.cv-turn-right svg {
+  transform: rotate(90deg);
+}
+
 .cv-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -278,6 +300,8 @@
 
 .cv-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 
@@ -306,8 +330,20 @@
   opacity: 0.43;
 }
 
+.cv-font-controls {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cv-font-controls button {
+  min-width: 31px;
+  padding-inline: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
 .cv-main {
   display: flex;
+  position: relative;
   min-height: 0;
   flex: 1;
   padding: 12px;
@@ -330,12 +366,107 @@
   line-height: 1.72;
 }
 
+.cv-paper.cv-font-small {
+  font-size: 12px;
+  line-height: 1.68;
+}
+
+.cv-paper.cv-font-normal {
+  font-size: 13px;
+  line-height: 1.72;
+}
+
+.cv-paper.cv-font-large {
+  font-size: 15px;
+  line-height: 1.78;
+}
+
 .cv-paper > :first-child {
   margin-top: 0;
 }
 
 .cv-paper > :last-child {
   margin-bottom: 0;
+}
+
+.cv-outline {
+  position: absolute;
+  z-index: 8;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  width: min(250px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--text) 18%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.cv-outline > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 11px 9px 13px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.cv-outline > header button {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  cursor: pointer;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  color: var(--text-soft);
+  background: transparent;
+}
+
+.cv-outline > header button:hover {
+  background: var(--surface-muted);
+}
+
+.cv-outline nav {
+  display: grid;
+  overflow: auto;
+  padding: 7px;
+  gap: 2px;
+}
+
+.cv-outline nav button {
+  overflow: hidden;
+  width: 100%;
+  padding: 6px 8px;
+  cursor: pointer;
+  border: 0;
+  border-radius: 7px;
+  color: var(--text-soft);
+  background: transparent;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-outline nav button:hover {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.cv-outline nav .cv-outline-level-2 {
+  padding-left: 16px;
+}
+
+.cv-outline nav .cv-outline-level-3 {
+  padding-left: 25px;
+  color: var(--text-faint);
 }
 
 .cv-source {

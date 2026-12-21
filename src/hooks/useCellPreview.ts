@@ -18,6 +18,9 @@ export interface CellPreviewState {
   rowNumber: number;
   totalRows: number;
   canNavigate: boolean;
+  fieldIndex: number;
+  totalFields: number;
+  canNavigateField: boolean;
   recordTitle: string;
   source: 'feishu' | 'demo';
   error: string;
@@ -32,6 +35,9 @@ const initialState: CellPreviewState = {
   rowNumber: -1,
   totalRows: 0,
   canNavigate: false,
+  fieldIndex: -1,
+  totalFields: 0,
+  canNavigateField: false,
   recordTitle: '',
   source: 'feishu',
   error: '',
@@ -47,6 +53,9 @@ const demoState: CellPreviewState = {
   rowNumber: 1,
   totalRows: 18,
   canNavigate: true,
+  fieldIndex: -1,
+  totalFields: 0,
+  canNavigateField: false,
   recordTitle: '汽修车间｜磁吸长条工作灯圣诞送礼',
   source: 'demo',
   error: '',
@@ -59,6 +68,7 @@ interface SelectionContext {
   fieldId: string;
   recordId: string;
   recordIds: string[];
+  fieldIds: string[];
   fieldName: string;
   fieldType: number;
   recordTitle: string;
@@ -89,6 +99,38 @@ const getErrorMessage = (error: unknown): string =>
 
 const isTextMarkdownField = (fieldType: number): boolean =>
   fieldType === FieldType.Text || fieldType === FieldType.Formula;
+
+const getPreviewableFieldIds = async (
+  table: Awaited<ReturnType<typeof bitable.base.getTableById>>,
+  viewId: string,
+  currentFieldId: string
+): Promise<string[]> => {
+  try {
+    const fields = await table.getFieldMetaList();
+    let ids = fields
+      .filter((field) => isTextMarkdownField(field.type))
+      .map((field) => field.id);
+
+    try {
+      const view = await table.getViewById(viewId);
+      const visibleIds = await view.getVisibleFieldIdList();
+      const visibleSet = new Set(visibleIds);
+      ids = ids.filter((fieldId) => visibleSet.has(fieldId));
+    } catch {
+      // Fall back to the table's field order.
+    }
+
+    if (!ids.includes(currentFieldId)) {
+      const current = fields.find((field) => field.id === currentFieldId);
+      if (current && isTextMarkdownField(current.type)) {
+        ids.push(currentFieldId);
+      }
+    }
+    return ids;
+  } catch {
+    return [];
+  }
+};
 
 const getVisibleRecordIds = async (
   table: Awaited<ReturnType<typeof bitable.base.getTableById>>,
@@ -163,7 +205,8 @@ export function useCellPreview() {
       viewId: string,
       fieldId: string,
       recordId: string,
-      existingRecordIds?: string[]
+      existingRecordIds?: string[],
+      existingFieldIds?: string[]
     ) => {
       const requestId = ++requestRef.current;
       setState((previous) => ({
@@ -175,12 +218,15 @@ export function useCellPreview() {
 
       try {
         const table = await bitable.base.getTableById(tableId);
-        const [fieldMeta, recordIds, recordTitle] = await Promise.all([
+        const [fieldMeta, recordIds, recordTitle, fieldIds] = await Promise.all([
           table.getFieldMetaById(fieldId),
           existingRecordIds
             ? Promise.resolve(existingRecordIds)
             : getVisibleRecordIds(table, viewId),
-          readPrimaryTitle(table, recordId)
+          readPrimaryTitle(table, recordId),
+          existingFieldIds
+            ? Promise.resolve(existingFieldIds)
+            : getPreviewableFieldIds(table, viewId, fieldId)
         ]);
 
         let effectiveType = fieldMeta.type;
@@ -201,6 +247,7 @@ export function useCellPreview() {
             fieldId,
             recordId,
             recordIds,
+            fieldIds,
             fieldName: fieldMeta.name,
             fieldType: effectiveType,
             recordTitle
@@ -214,6 +261,9 @@ export function useCellPreview() {
               rowNumber: recordIds.indexOf(recordId) + 1 || -1,
               totalRows: recordIds.length,
               canNavigate: recordIds.length > 0,
+              fieldIndex: fieldIds.indexOf(fieldId) + 1 || -1,
+              totalFields: fieldIds.length,
+              canNavigateField: fieldIds.length > 1,
               recordTitle,
               source: 'feishu',
               error: `「${fieldMeta.name}」不是文本字段，请点击多行文本或公式文本单元格。`,
@@ -234,12 +284,14 @@ export function useCellPreview() {
         }
 
         const rowIndex = recordIds.indexOf(recordId);
+        const fieldIndex = fieldIds.indexOf(fieldId);
         contextRef.current = {
           tableId,
           viewId,
           fieldId,
           recordId,
           recordIds,
+          fieldIds,
           fieldName: fieldMeta.name,
           fieldType: effectiveType,
           recordTitle
@@ -257,6 +309,9 @@ export function useCellPreview() {
           rowNumber: rowIndex >= 0 ? rowIndex + 1 : -1,
           totalRows: recordIds.length,
           canNavigate: recordIds.length > 1,
+          fieldIndex: fieldIndex >= 0 ? fieldIndex + 1 : -1,
+          totalFields: fieldIds.length,
+          canNavigateField: fieldIds.length > 1,
           recordTitle,
           source: 'feishu',
           error: markdown.trim() ? '' : '当前单元格为空',
@@ -344,7 +399,8 @@ export function useCellPreview() {
               context.viewId,
               context.fieldId,
               context.recordId,
-              context.recordIds
+              context.recordIds,
+              context.fieldIds
             );
           }
         });
@@ -379,7 +435,31 @@ export function useCellPreview() {
         context.viewId,
         context.fieldId,
         context.recordIds[nextIndex] as string,
-        context.recordIds
+        context.recordIds,
+        context.fieldIds
+      );
+    },
+    [loadCell]
+  );
+
+  const navigateField = useCallback(
+    (direction: -1 | 1) => {
+      const context = contextRef.current;
+      if (!context || context.fieldIds.length === 0) {
+        return;
+      }
+      const currentIndex = context.fieldIds.indexOf(context.fieldId);
+      const nextIndex = currentIndex + direction;
+      if (nextIndex < 0 || nextIndex >= context.fieldIds.length) {
+        return;
+      }
+      void loadCell(
+        context.tableId,
+        context.viewId,
+        context.fieldIds[nextIndex] as string,
+        context.recordId,
+        context.recordIds,
+        context.fieldIds
       );
     },
     [loadCell]
@@ -395,9 +475,10 @@ export function useCellPreview() {
       context.viewId,
       context.fieldId,
       context.recordId,
-      context.recordIds
+      context.recordIds,
+      context.fieldIds
     );
   }, [loadCell]);
 
-  return { state, navigate, refresh };
+  return { state, navigate, navigateField, refresh };
 }
