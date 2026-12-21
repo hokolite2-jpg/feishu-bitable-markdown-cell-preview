@@ -42,6 +42,8 @@ npm run build
 
 构建结果输出到 `dist/`。`package.json` 中的 `output` 字段已设置为 `dist`，用于飞书开发者中心识别发布产物。
 
+更新源码后请重新执行 `npm run build`，并把更新后的 `dist/` 一起提交到 GitHub；飞书开发者中心会直接部署仓库中的这个目录。
+
 ## 飞书开发者中心发布
 
 1. 将本仓库推送到公开 GitHub 仓库。
